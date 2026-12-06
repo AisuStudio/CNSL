@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Note } from "@/lib/notes";
 import { isAssignedName } from "@/lib/projects";
 import type { Task } from "@/lib/mock-data";
@@ -8,11 +8,26 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import {
   FolderPlus,
   FilePlus,
+  Plus,
+  ChevronUp,
+  ChevronDown,
+  CornerDownRight,
+  X,
   ChevronLeft,
   Menu,
   Trash2,
   SquareArrowOutUpRight,
 } from "lucide-react";
+import {
+  addTab,
+  moveTab,
+  orderedTabs,
+  parseTabs,
+  removeTab,
+  renameTab,
+  serializeTabs,
+  setTabBody,
+} from "@/lib/noteTabs";
 import NoteEditor from "./NoteEditor";
 import PublishModal from "./PublishModal";
 
@@ -26,6 +41,21 @@ const noteMetaBtn: React.CSSProperties = {
   fontSize: "var(--text-sm)",
   cursor: "pointer",
   flexShrink: 0,
+};
+
+const tabIconBtn: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: "22px",
+  height: "26px",
+  flexShrink: 0,
+  padding: 0,
+  border: "none",
+  borderRadius: "6px",
+  background: "transparent",
+  color: "var(--color-text-muted)",
+  cursor: "pointer",
 };
 
 export default function NotePad({
@@ -145,6 +175,34 @@ export default function NotePad({
     setMenuOpen(false);
     setMetaOpen(false);
   }, [selectedId]);
+
+  // Tabs (sidebar inside the note): parsed from the body, written back on edit.
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const tabs = useMemo(() => parseTabs(selected?.body ?? ""), [selected?.body]);
+  const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
+  const hasTabs = tabs.length > 1 || tabs[0]?.title !== "Main";
+  useEffect(() => {
+    setActiveTabId(null);
+  }, [selectedId]);
+  function commitTabs(next: typeof tabs, focusId?: string) {
+    if (!selected) return;
+    onUpdate(selected.id, { body: serializeTabs(next) });
+    if (focusId) setActiveTabId(focusId);
+  }
+  function newTab(parentId?: string) {
+    const r = addTab(tabs, parentId);
+    commitTabs(r.tabs, r.id);
+  }
+  function renameTabPrompt(id: string, current: string) {
+    const name = window.prompt("Tab name", current)?.trim();
+    if (name) commitTabs(renameTab(tabs, id, name));
+  }
+  function deleteTab(id: string) {
+    if (tabs.length <= 1) return;
+    if (!window.confirm("Delete this tab and its sub-tabs?")) return;
+    const next = removeTab(tabs, id);
+    commitTabs(next, next[0]?.id);
+  }
 
   const taskLabel = (t: Task) => `#${t.number} ${t.task || "(untitled)"}`;
   const linkedTask = selected?.taskId
@@ -858,12 +916,112 @@ export default function NotePad({
                 padding: "0 24px 104px",
               }}
             >
-              <NoteEditor
-                key={selected.id}
-                value={selected.body}
-                title={selected.title}
-                onChange={(html) => onUpdate(selected.id, { body: html })}
-              />
+              <div style={{ display: "flex", gap: "16px", alignItems: "flex-start", flexDirection: isMobile ? "column" : "row" }}>
+                {/* Tab sidebar (Google-Docs style). Desktop: left column; mobile: strip on top. */}
+                <div
+                  style={{
+                    width: isMobile ? "100%" : "180px",
+                    flexShrink: 0,
+                    display: "flex",
+                    flexDirection: isMobile ? "row" : "column",
+                    flexWrap: isMobile ? "wrap" : "nowrap",
+                    gap: "2px",
+                    position: isMobile ? "static" : "sticky",
+                    top: 0,
+                    paddingTop: "4px",
+                  }}
+                >
+                  {orderedTabs(tabs).map(({ tab, depth }) => {
+                    const active = tab.id === activeTab?.id;
+                    return (
+                      <div
+                        key={tab.id}
+                        className="cnsl-tab-row"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "2px",
+                          paddingLeft: isMobile ? 0 : `${depth * 14}px`,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveTabId(tab.id)}
+                          onDoubleClick={() => renameTabPrompt(tab.id, tab.title)}
+                          title="Click to open · double-click to rename"
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            textAlign: "left",
+                            padding: "6px 10px",
+                            borderRadius: "8px",
+                            border: "none",
+                            cursor: "pointer",
+                            background: active ? "var(--color-surface)" : "transparent",
+                            color: active ? "var(--color-text-primary)" : "var(--color-surface)",
+                            fontFamily: "var(--font-family)",
+                            fontSize: "var(--text-sm)",
+                            fontWeight: active ? 600 : 400,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {tab.title || "Untitled"}
+                        </button>
+                        {active && !isMobile && (
+                          <>
+                            <button type="button" onClick={() => newTab(tab.id)} title="Add sub-tab" aria-label="Add sub-tab" style={tabIconBtn}>
+                              <CornerDownRight size={13} strokeWidth={1.75} aria-hidden />
+                            </button>
+                            <button type="button" onClick={() => commitTabs(moveTab(tabs, tab.id, -1))} title="Move up" aria-label="Move tab up" style={tabIconBtn}>
+                              <ChevronUp size={13} strokeWidth={1.75} aria-hidden />
+                            </button>
+                            <button type="button" onClick={() => commitTabs(moveTab(tabs, tab.id, 1))} title="Move down" aria-label="Move tab down" style={tabIconBtn}>
+                              <ChevronDown size={13} strokeWidth={1.75} aria-hidden />
+                            </button>
+                            {tabs.length > 1 && (
+                              <button type="button" onClick={() => deleteTab(tab.id)} title="Delete tab" aria-label="Delete tab" style={tabIconBtn}>
+                                <X size={13} strokeWidth={1.75} aria-hidden />
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => newTab()}
+                    style={{
+                      ...tabIconBtn,
+                      width: "auto",
+                      alignSelf: "flex-start",
+                      gap: "4px",
+                      padding: "6px 10px",
+                      fontSize: "var(--text-sm)",
+                      fontFamily: "var(--font-family)",
+                    }}
+                    title="Add tab"
+                    aria-label="Add tab"
+                  >
+                    <Plus size={14} strokeWidth={1.75} aria-hidden />
+                    {!hasTabs && "Add tab"}
+                  </button>
+                </div>
+                <div style={{ flex: 1, minWidth: 0, width: isMobile ? "100%" : undefined }}>
+                  <NoteEditor
+                    key={`${selected.id}:${activeTab?.id}`}
+                    value={activeTab?.body ?? ""}
+                    title={selected.title}
+                    onChange={(html) =>
+                      onUpdate(selected.id, {
+                        body: serializeTabs(setTabBody(tabs, activeTab?.id ?? "main", html)),
+                      })
+                    }
+                  />
+                </div>
+              </div>
             </div>
           </>
         ) : (
