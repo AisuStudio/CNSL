@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import { prisma } from "@/lib/prisma";
+import { orderedTabs, parseTabs } from "@/lib/noteTabs";
 
 // Bodies are HTML (editor.getHTML()); legacy notes may still be Markdown. We
 // render both: remark parses Markdown, rehype-raw turns embedded raw HTML into
@@ -79,6 +80,8 @@ export default async function PublicNotePage({
       : null;
   const author = profile.publisherHandle ?? safeName ?? "anonymous";
 
+  const sections = orderedTabs(parseTabs(note.body));
+
   return (
     <div
       style={{
@@ -133,12 +136,49 @@ export default async function PublicNotePage({
           @{author} · {note.topic}
         </Link>
 
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeRaw, rehypeSanitize]}
-        >
-          {note.body}
-        </ReactMarkdown>
+        {sections.length > 1 && (
+          <nav
+            aria-label="Tabs"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px",
+              margin: "0 0 32px",
+              paddingBottom: "20px",
+              borderBottom: "1px solid var(--color-border)",
+              fontSize: "var(--text-sm)",
+            }}
+          >
+            {sections.map(({ tab, depth }) => (
+              <a
+                key={tab.id}
+                href={`#tab-${tab.id}`}
+                style={{ paddingLeft: `${depth * 16}px`, color: "var(--color-text-muted)", textDecoration: "none" }}
+              >
+                {tab.title || "Untitled"}
+              </a>
+            ))}
+          </nav>
+        )}
+        {sections.map(({ tab, depth }) => (
+          <section key={tab.id} id={`tab-${tab.id}`} style={{ scrollMarginTop: "24px" }}>
+            {sections.length > 1 && (
+              depth === 0 ? (
+                <h2>{tab.title || "Untitled"}</h2>
+              ) : depth === 1 ? (
+                <h3>{tab.title || "Untitled"}</h3>
+              ) : (
+                <h4>{tab.title || "Untitled"}</h4>
+              )
+            )}
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeRaw, rehypeSanitize]}
+            >
+              {tab.body}
+            </ReactMarkdown>
+          </section>
+        ))}
       </article>
     </div>
   );

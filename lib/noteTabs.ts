@@ -155,3 +155,57 @@ export function moveTab(tabs: NoteTab[], id: string, dir: -1 | 1): NoteTab[] {
   next.splice(startIdx, 0, ...merged);
   return next;
 }
+
+// Deep-copies a tab with all its sub-tabs (fresh ids) and places the copy right
+// after the original's family. Returns the new tab list and the copy's root id.
+export function duplicateTab(tabs: NoteTab[], id: string): { tabs: NoteTab[]; id: string } {
+  const family = tabs.filter((t) => descendantIds(tabs, id).has(t.id));
+  const idMap = new Map(family.map((t) => [t.id, newTabId()]));
+  const copies = family.map((t) => ({
+    ...t,
+    id: idMap.get(t.id)!,
+    parentId: t.id === id ? t.parentId : t.parentId ? idMap.get(t.parentId) : undefined,
+    title: t.id === id ? `${t.title} (copy)` : t.title,
+  }));
+  const lastIdx = Math.max(...family.map((t) => tabs.indexOf(t)));
+  const next = [...tabs];
+  next.splice(lastIdx + 1, 0, ...copies);
+  return { tabs: next, id: idMap.get(id)! };
+}
+
+export type DropPosition = "before" | "after" | "inside";
+
+// Drag & drop move: relocates `dragId` (with its sub-tabs) relative to `targetId`.
+// "inside" nests it as the target's last child. Dropping onto itself or into its
+// own subtree is a no-op.
+export function moveTabTo(
+  tabs: NoteTab[],
+  dragId: string,
+  targetId: string,
+  pos: DropPosition
+): NoteTab[] {
+  if (dragId === targetId) return tabs;
+  const moving = descendantIds(tabs, dragId);
+  if (moving.has(targetId)) return tabs;
+  const target = tabs.find((t) => t.id === targetId);
+  const drag = tabs.find((t) => t.id === dragId);
+  if (!target || !drag) return tabs;
+  const block = tabs
+    .filter((t) => moving.has(t.id))
+    .map((t) => (t.id === dragId ? { ...t, parentId: pos === "inside" ? targetId : target.parentId } : t));
+  const rest = tabs.filter((t) => !moving.has(t.id));
+  let at: number;
+  if (pos === "before") {
+    at = rest.findIndex((t) => t.id === targetId);
+  } else {
+    const fam = descendantIds(rest, targetId);
+    at = Math.max(...rest.map((t, i) => (fam.has(t.id) ? i : -1))) + 1;
+  }
+  rest.splice(at, 0, ...block);
+  return rest;
+}
+
+// Plain-text-friendly body: markers removed (for excerpts / snippets).
+export function stripTabMarkers(body: string): string {
+  return (body ?? "").replace(MARKER, " ");
+}

@@ -11,6 +11,7 @@ import {
   Plus,
   ChevronUp,
   ChevronDown,
+  Copy,
   CornerDownRight,
   X,
   ChevronLeft,
@@ -20,7 +21,10 @@ import {
 } from "lucide-react";
 import {
   addTab,
+  duplicateTab,
   moveTab,
+  moveTabTo,
+  type DropPosition,
   orderedTabs,
   parseTabs,
   removeTab,
@@ -196,6 +200,23 @@ export default function NotePad({
   function renameTabPrompt(id: string, current: string) {
     const name = window.prompt("Tab name", current)?.trim();
     if (name) commitTabs(renameTab(tabs, id, name));
+  }
+  // Drag & drop: dragging a tab shows a drop line before/after the hovered tab,
+  // or highlights it when the pointer is in its middle band (= nest inside).
+  const [dragTabId, setDragTabId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ id: string; pos: DropPosition } | null>(null);
+  function dropPosFor(e: React.DragEvent<HTMLElement>): DropPosition {
+    const r = e.currentTarget.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    return y < 0.28 ? "before" : y > 0.72 ? "after" : "inside";
+  }
+  function endDrag() {
+    setDragTabId(null);
+    setDropHint(null);
+  }
+  function duplicateActiveTab(id: string) {
+    const r = duplicateTab(tabs, id);
+    commitTabs(r.tabs, r.id);
   }
   function deleteTab(id: string) {
     if (tabs.length <= 1) return;
@@ -937,18 +958,49 @@ export default function NotePad({
                       <div
                         key={tab.id}
                         className="cnsl-tab-row"
+                        draggable={!isMobile}
+                        onDragStart={(e) => {
+                          setDragTabId(tab.id);
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", tab.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (!dragTabId) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          const pos = dropPosFor(e);
+                          setDropHint((h) => (h?.id === tab.id && h.pos === pos ? h : { id: tab.id, pos }));
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragTabId) {
+                            commitTabs(moveTabTo(tabs, dragTabId, tab.id, dropPosFor(e)));
+                          }
+                          endDrag();
+                        }}
+                        onDragEnd={endDrag}
                         style={{
                           display: "flex",
                           alignItems: "center",
                           gap: "2px",
                           paddingLeft: isMobile ? 0 : `${depth * 14}px`,
+                          opacity: dragTabId === tab.id ? 0.4 : 1,
+                          borderRadius: "8px",
+                          boxShadow:
+                            dropHint?.id === tab.id && dropHint.pos === "before"
+                              ? "0 -2px 0 0 var(--color-accent)"
+                              : dropHint?.id === tab.id && dropHint.pos === "after"
+                              ? "0 2px 0 0 var(--color-accent)"
+                              : dropHint?.id === tab.id && dropHint.pos === "inside"
+                              ? "inset 0 0 0 2px var(--color-accent)"
+                              : "none",
                         }}
                       >
                         <button
                           type="button"
                           onClick={() => setActiveTabId(tab.id)}
                           onDoubleClick={() => renameTabPrompt(tab.id, tab.title)}
-                          title="Click to open · double-click to rename"
+                          title="Click to open · double-click to rename · drag to move"
                           style={{
                             flex: 1,
                             minWidth: 0,
@@ -969,17 +1021,25 @@ export default function NotePad({
                         >
                           {tab.title || "Untitled"}
                         </button>
-                        {active && !isMobile && (
+                        {active && (
                           <>
                             <button type="button" onClick={() => newTab(tab.id)} title="Add sub-tab" aria-label="Add sub-tab" style={tabIconBtn}>
                               <CornerDownRight size={13} strokeWidth={1.75} aria-hidden />
                             </button>
-                            <button type="button" onClick={() => commitTabs(moveTab(tabs, tab.id, -1))} title="Move up" aria-label="Move tab up" style={tabIconBtn}>
-                              <ChevronUp size={13} strokeWidth={1.75} aria-hidden />
+                            <button type="button" onClick={() => duplicateActiveTab(tab.id)} title="Duplicate tab" aria-label="Duplicate tab" style={tabIconBtn}>
+                              <Copy size={13} strokeWidth={1.75} aria-hidden />
                             </button>
-                            <button type="button" onClick={() => commitTabs(moveTab(tabs, tab.id, 1))} title="Move down" aria-label="Move tab down" style={tabIconBtn}>
-                              <ChevronDown size={13} strokeWidth={1.75} aria-hidden />
-                            </button>
+                            {isMobile && (
+                              <>
+                                {/* Touch has no drag & drop: step buttons instead. */}
+                                <button type="button" onClick={() => commitTabs(moveTab(tabs, tab.id, -1))} title="Move up" aria-label="Move tab up" style={tabIconBtn}>
+                                  <ChevronUp size={13} strokeWidth={1.75} aria-hidden />
+                                </button>
+                                <button type="button" onClick={() => commitTabs(moveTab(tabs, tab.id, 1))} title="Move down" aria-label="Move tab down" style={tabIconBtn}>
+                                  <ChevronDown size={13} strokeWidth={1.75} aria-hidden />
+                                </button>
+                              </>
+                            )}
                             {tabs.length > 1 && (
                               <button type="button" onClick={() => deleteTab(tab.id)} title="Delete tab" aria-label="Delete tab" style={tabIconBtn}>
                                 <X size={13} strokeWidth={1.75} aria-hidden />

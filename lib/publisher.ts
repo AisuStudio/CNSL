@@ -5,10 +5,11 @@ import type { Schedule as PrismaSchedule } from "@prisma/client";
 import { scheduleFromDb } from "./serialize";
 import { scheduleTotalSeconds, stepCount, formatDuration } from "./scheduler";
 import type { PublishedItem } from "@/components/PublisherView";
+import { stripTabMarkers } from "@/lib/noteTabs";
 
 // Strip HTML tags and markdown syntax for a plain-text excerpt.
 export function toExcerpt(body: string, maxLen = 160): string {
-  const plain = body
+  const plain = stripTabMarkers(body)
     .replace(/<[^>]+>/g, " ")
     .replace(/[#*`_~\[\]]/g, "")
     .replace(/\s+/g, " ")
