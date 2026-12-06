@@ -129,6 +129,9 @@ export default function NoteToolbar({
   const [, force] = useState(0);
   const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Hooks must stay above the `if (!editor) return null` below.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
 
   // Re-render on selection/transaction so active states stay in sync.
   useEffect(() => {
@@ -173,8 +176,6 @@ export default function NoteToolbar({
 
   // Insert an image by URL (the image lives elsewhere — no upload). Optional alt
   // text for accessibility / the published page.
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
   const canUpload = process.env.NEXT_PUBLIC_DEMO !== "true"; // the static demo has no backend
   const onPickFile = async (file: File | undefined) => {
     if (!file || !isImageFile(file)) return;
