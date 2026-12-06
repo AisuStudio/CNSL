@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/PasswordInput";
 import { useEffect, useRef, useState } from "react";
 import { SettingsIcon } from "./icons";
 import SidePanel from "./SidePanel";
@@ -107,8 +108,8 @@ function AccountSection() {
         </button>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <input
-          type="password"
+        <PasswordInput
+          wrapperStyle={{ flex: 1 }}
           value={pw}
           onChange={(e) => setPw(e.target.value)}
           placeholder="Set a password"

@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/PasswordInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CnslLogo from "@/components/CnslLogo";
@@ -134,8 +135,7 @@ export default function LoginPage() {
           autoComplete="email"
           style={inputStyle}
         />
-        <input
-          type="password"
+        <PasswordInput
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}

@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/PasswordInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CnslLogo from "@/components/CnslLogo";
@@ -469,7 +470,7 @@ function LoginCard({ initialMode = "signin", onClose }: { initialMode?: "signin"
         </div>
 
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" autoComplete="email" style={inputStyle} />
-        <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" autoComplete={mode === "signup" ? "new-password" : "current-password"} style={inputStyle} />
+        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" autoComplete={mode === "signup" ? "new-password" : "current-password"} style={inputStyle} />
         {mode === "signup" && (
           <input type="text" required value={betaCode} onChange={(e) => setBetaCode(e.target.value)} placeholder="Beta code" autoComplete="off" style={inputStyle} />
         )}

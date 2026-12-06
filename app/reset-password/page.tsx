@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/PasswordInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CnslLogo from "@/components/CnslLogo";
@@ -111,8 +112,7 @@ export default function ResetPasswordPage() {
             <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>
               Choose a new password.
             </p>
-            <input
-              type="password"
+            <PasswordInput
               required
               value={pw}
               onChange={(e) => setPw(e.target.value)}
@@ -120,8 +120,7 @@ export default function ResetPasswordPage() {
               autoComplete="new-password"
               style={inputStyle}
             />
-            <input
-              type="password"
+            <PasswordInput
               required
               value={pw2}
               onChange={(e) => setPw2(e.target.value)}
