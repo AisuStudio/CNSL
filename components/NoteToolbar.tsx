@@ -13,6 +13,17 @@ import {
 } from "lucide-react";
 import { copyText, downloadFile } from "@/lib/export";
 import { htmlToRtf } from "@/lib/rtf";
+import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
+
+// One tab of the note, in display order, for whole-note export.
+export interface ExportTab {
+  title: string;
+  depth: number;
+  body: string;
+}
+
+const escapeHtml = (t: string) =>
+  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Formatting toolbar for the NotePad editor (Phase A).
 // - Inline marks: B / I / U / S + Link
@@ -104,9 +115,13 @@ const TYPE_STYLES: StyleItem[] = [
 export default function NoteToolbar({
   editor,
   title,
+  exportTabs,
 }: {
   editor: Editor | null;
   title?: string;
+  // All tabs of the note. With more than one, exports cover the whole note
+  // (tab titles become headings) instead of only the open tab.
+  exportTabs?: ExportTab[];
 }) {
   const isMobile = useIsMobile();
   const [styleOpen, setStyleOpen] = useState(false);
@@ -167,7 +182,35 @@ export default function NoteToolbar({
   };
 
   // ── Exports (Copy MD · Save MD · Save RTF) ──
-  const getMarkdown = () => (editor.storage as unknown as { markdown: MarkdownStorage }).markdown.getMarkdown();
+  const mdStorage = () =>
+    editor.storage as unknown as {
+      markdown: MarkdownStorage & {
+        parser: { parse: (c: string) => string };
+        serializer: { serialize: (doc: unknown) => string };
+      };
+    };
+  const multi = !!exportTabs && exportTabs.length > 1;
+  // Tab body (HTML or legacy Markdown) → HTML, the same way the editor loads it.
+  const tabHtml = (body: string) => mdStorage().markdown.parser.parse(body);
+  // Whole-note Markdown: each tab title as a heading (# per depth level), then its body.
+  const getMarkdown = () => {
+    if (!multi) return mdStorage().markdown.getMarkdown();
+    const { markdown } = mdStorage();
+    return exportTabs!
+      .map((t) => {
+        const dom = new window.DOMParser().parseFromString(`<body>${tabHtml(t.body)}</body>`, "text/html").body;
+        const doc = PMDOMParser.fromSchema(editor.schema).parse(dom);
+        const heading = `${"#".repeat(Math.min(t.depth + 1, 6))} ${t.title || "Untitled"}`;
+        return `${heading}\n\n${markdown.serializer.serialize(doc)}`;
+      })
+      .join("\n\n");
+  };
+  const getExportHtml = () =>
+    multi
+      ? exportTabs!
+          .map((t) => `<h${Math.min(t.depth + 1, 6)}>${escapeHtml(t.title || "Untitled")}</h${Math.min(t.depth + 1, 6)}>${tabHtml(t.body)}`)
+          .join("")
+      : editor.getHTML();
   const baseName = () =>
     (title || "").trim().replace(/[^a-z0-9\-]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 60) ||
     "note";
@@ -179,7 +222,7 @@ export default function NoteToolbar({
   // "Save MD" hidden per user — restore this with its button to re-enable.
   // const saveMD = () => downloadFile(`${baseName()}.md`, getMarkdown(), "text/markdown");
   const saveRTF = () =>
-    downloadFile(`${baseName()}.rtf`, htmlToRtf(editor.getHTML()), "application/rtf");
+    downloadFile(`${baseName()}.rtf`, htmlToRtf(getExportHtml()), "application/rtf");
 
   const activeStyle = TYPE_STYLES.find((s) => s.isActive(editor));
 

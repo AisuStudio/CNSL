@@ -1074,6 +1074,11 @@ export default function NotePad({
                     key={`${selected.id}:${activeTab?.id}`}
                     value={activeTab?.body ?? ""}
                     title={selected.title}
+                    exportTabs={orderedTabs(tabs).map(({ tab, depth }) => ({
+                      title: tab.title,
+                      depth,
+                      body: tab.body,
+                    }))}
                     onChange={(html) =>
                       onUpdate(selected.id, {
                         body: serializeTabs(setTabBody(tabs, activeTab?.id ?? "main", html)),

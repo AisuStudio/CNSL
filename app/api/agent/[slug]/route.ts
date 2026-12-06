@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { orderedTabs, parseTabs } from "@/lib/noteTabs";
 import { prisma } from "@/lib/prisma";
 import { playbookFromDb } from "@/lib/serialize";
 import {
@@ -102,7 +103,15 @@ async function notesAgentGet(project: { id: string; boardId: string; name: strin
       lines.push(`## ${n.title || "Untitled"}`);
       lines.push(`_${n.updatedAt.toISOString()}_`);
       lines.push("");
-      lines.push(n.body || "_(empty)_");
+      lines.push(
+        n.body
+          ? orderedTabs(parseTabs(n.body))
+              .map(({ tab, depth }, _i, all) =>
+                all.length > 1 ? `${"#".repeat(Math.min(depth + 3, 6))} ${tab.title}\n\n${tab.body}` : tab.body
+              )
+              .join("\n\n")
+          : "_(empty)_"
+      );
       lines.push("");
     }
   }

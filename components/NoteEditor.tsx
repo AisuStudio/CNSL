@@ -11,7 +11,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { Markdown } from "tiptap-markdown";
 import type { MarkdownSerializerState } from "prosemirror-markdown";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import NoteToolbar from "./NoteToolbar";
+import NoteToolbar, { type ExportTab } from "./NoteToolbar";
 
 // Paragraph that carries an optional `class` (used by the "Caption" type style).
 // Now that the body is stored as HTML, the class round-trips via getHTML/
@@ -59,10 +59,12 @@ export default function NoteEditor({
   value,
   onChange,
   title,
+  exportTabs,
 }: {
   value: string;
   onChange: (html: string) => void;
   title?: string; // used for export filenames
+  exportTabs?: ExportTab[]; // all tabs, so exports cover the whole note
 }) {
   const editor = useEditor({
     extensions: [
@@ -102,7 +104,7 @@ export default function NoteEditor({
       className="cnsl-notepad"
       style={{ display: "flex", flexDirection: "column", gap: "10px", minHeight: 0 }}
     >
-      <NoteToolbar editor={editor} title={title} />
+      <NoteToolbar editor={editor} title={title} exportTabs={exportTabs} />
       {/* The editing surface mirrors the published article 1:1: data-theme="mono"
           gives this subtree the same lavender-on-dark ramp as /note/…, and the
           content uses the same type scale, so what you write looks exactly like
