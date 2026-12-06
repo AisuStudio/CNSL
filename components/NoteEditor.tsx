@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEffect, useRef } from "react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Paragraph from "@tiptap/extension-paragraph";
 import Underline from "@tiptap/extension-underline";
@@ -11,6 +11,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { Markdown } from "tiptap-markdown";
 import type { MarkdownSerializerState } from "prosemirror-markdown";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { isImageFile, uploadNoteImage } from "@/lib/noteImage";
 import NoteToolbar, { type ExportTab } from "./NoteToolbar";
 
 // Paragraph that carries an optional `class` (used by the "Caption" type style).
@@ -53,8 +54,8 @@ const ClassParagraph = Paragraph.extend({
 // the old Markdown storage. tiptap-markdown stays loaded only so "Copy MD" can
 // still emit Markdown. Loading is format-agnostic: the markdown parser runs with
 // html:true, so it parses legacy Markdown bodies AND passes new HTML through, which
-// migrates old notes to HTML on their first edit. Images are by reference (URL)
-// only — no upload. Switching notes reloads the content.
+// migrates old notes to HTML on their first edit. Images: pick/paste/drop a file
+// (converted to WebP in the browser, stored in Supabase) or insert by URL. Switching notes reloads the content.
 export default function NoteEditor({
   value,
   onChange,
@@ -66,13 +67,23 @@ export default function NoteEditor({
   title?: string; // used for export filenames
   exportTabs?: ExportTab[]; // all tabs, so exports cover the whole note
 }) {
+  const editorRef = useRef<Editor | null>(null);
+  const canUpload = process.env.NEXT_PUBLIC_DEMO !== "true";
+  // Paste / drop of image files → convert to WebP, upload, insert at the cursor.
+  const uploadAndInsert = (files: File[]) => {
+    for (const file of files) {
+      uploadNoteImage(file)
+        .then((src) => editorRef.current?.chain().focus().setImage({ src }).run())
+        .catch((e) => window.alert(`Image upload failed: ${e instanceof Error ? e.message : "unknown error"}`));
+    }
+  };
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ paragraph: false }),
       ClassParagraph,
       Underline,
       Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
-      // Images by URL only (no upload). allowBase64 off so inline data: blobs
+      // Images are URLs (uploaded files become URLs too). allowBase64 off so inline data: blobs
       // never bloat the markdown body / the /api/state sync payload.
       Image.configure({ inline: false, allowBase64: false }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
@@ -80,11 +91,29 @@ export default function NoteEditor({
     ],
     content: value,
     immediatelyRender: false,
-    editorProps: { attributes: { class: "cnsl-prose" } },
+    editorProps: {
+      attributes: { class: "cnsl-prose" },
+      handlePaste: (_view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])].filter(isImageFile);
+        if (!canUpload || files.length === 0) return false;
+        uploadAndInsert(files);
+        return true;
+      },
+      handleDrop: (_view, event) => {
+        const files = [...(event.dataTransfer?.files ?? [])].filter(isImageFile);
+        if (!canUpload || files.length === 0) return false;
+        uploadAndInsert(files);
+        return true;
+      },
+    },
     onUpdate: ({ editor }) => {
       onChange(editor.getHTML());
     },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   // Load a different note's content when the selection changes (no echo loop:
   // skip when the editor already holds this HTML). setContent routes through the

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { copyText, downloadFile } from "@/lib/export";
 import { htmlToRtf } from "@/lib/rtf";
+import { isImageFile, uploadNoteImage } from "@/lib/noteImage";
 import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
 
 // One tab of the note, in display order, for whole-note export.
@@ -172,6 +173,26 @@ export default function NoteToolbar({
 
   // Insert an image by URL (the image lives elsewhere — no upload). Optional alt
   // text for accessibility / the published page.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const canUpload = process.env.NEXT_PUBLIC_DEMO !== "true"; // the static demo has no backend
+  const onPickFile = async (file: File | undefined) => {
+    if (!file || !isImageFile(file)) return;
+    setUploading(true);
+    try {
+      const src = await uploadNoteImage(file);
+      editor.chain().focus().setImage({ src, alt: file.name.replace(/\.[^.]+$/, "") }).run();
+    } catch (e) {
+      window.alert(`Image upload failed: ${e instanceof Error ? e.message : "unknown error"}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+  // Click = upload from disk (converted to WebP); Shift+click = by URL.
+  const onImageClick = (e: React.MouseEvent) => {
+    if (canUpload && !e.shiftKey) fileRef.current?.click();
+    else insertImage();
+  };
   const insertImage = () => {
     const url = window.prompt("Image URL (https://…)");
     if (url === null) return; // cancelled
@@ -313,11 +334,22 @@ export default function NoteToolbar({
       <button
         type="button"
         className="cnsl-tb-btn"
-        onClick={insertImage}
-        title="Insert image by URL"
+        onClick={onImageClick}
+        disabled={uploading}
+        title={canUpload ? "Upload image (Shift+click: by URL)" : "Insert image by URL"}
       >
         <ImageIcon />
       </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        hidden
+        onChange={(e) => {
+          void onPickFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
 
       <span className="cnsl-tb-sep" aria-hidden />
 
