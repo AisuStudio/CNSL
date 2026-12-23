@@ -1394,6 +1394,7 @@ export default function Home() {
     }
     if (project) sched.project = project;
     setSchedules((prev) => [...prev, sched]);
+    setAutoExpandScheduleId(sched.id);
     setLog((prev) =>
       prev.map((e) => (e.id === entryId ? { ...e, processed: true, scheduleId: sched.id } : e))
     );
@@ -1607,8 +1608,13 @@ export default function Home() {
   }
 
   // ─── Scheduler (Editor + Player) ────────────────────────────
+  // The id of the routine the user just created/copied/imported — SchedulerView
+  // expands exactly that card. Routines loaded from the server stay collapsed.
+  const [autoExpandScheduleId, setAutoExpandScheduleId] = useState<string | null>(null);
   function createSchedule() {
-    setSchedules((prev) => [...prev, blankSchedule()]);
+    const s = blankSchedule();
+    setSchedules((prev) => [...prev, s]);
+    setAutoExpandScheduleId(s.id);
   }
   function updateSchedule(s: Schedule) {
     setSchedules((prev) => prev.map((x) => (x.id === s.id ? s : x)));
@@ -1619,10 +1625,11 @@ export default function Home() {
     setPlayerSchedule((p) => (p?.id === id ? null : p));
   }
   function copySchedule(id: string) {
-    setSchedules((prev) => {
-      const src = prev.find((s) => s.id === id);
-      return src ? [...prev, duplicateSchedule(src)] : prev;
-    });
+    const src = schedules.find((s) => s.id === id);
+    if (!src) return;
+    const copy = duplicateSchedule(src);
+    setSchedules((prev) => [...prev, copy]);
+    setAutoExpandScheduleId(copy.id);
   }
   function saveActivity(a: Activity) {
     setActivities((prev) => [a, ...prev]);
@@ -1643,8 +1650,10 @@ export default function Home() {
       try {
         const parsed = JSON.parse(String(reader.result));
         const sched = normalizeImported(parsed);
-        if (sched) setSchedules((prev) => [...prev, sched]);
-        else window.alert("That file is not a valid CNSL schedule.");
+        if (sched) {
+          setSchedules((prev) => [...prev, sched]);
+          setAutoExpandScheduleId(sched.id);
+        } else window.alert("That file is not a valid CNSL schedule.");
       } catch {
         window.alert("Could not read that file as JSON.");
       }
@@ -2278,6 +2287,7 @@ export default function Home() {
             onPlay={(s) => setPlayerSchedule(s)}
             onExportSchedule={exportSchedule}
             onImportSchedule={importSchedule}
+            autoExpandId={autoExpandScheduleId}
           />
         )}
         {!searchActive && tool === "chat" && (

@@ -188,8 +188,8 @@ export default function HeroTour() {
   const [tasks, setTasks] = useState<Task[]>(makeTasks);
   const today = useMemo(() => new Date(), []);
   const [events, setEvents] = useState<CalendarEvent[]>(() => makeEvents(today));
-  // Starts empty so SchedulerView (mounted now) auto-expands it once we add it
-  // after mount — otherwise initial schedules render collapsed.
+  // Starts empty and fills in after mount (see the timeout below); the tour
+  // shows the routine open, so we hand SchedulerView its id via autoExpandId.
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [notes, setNotes] = useState<Note[]>(makeNotes);
   const [chat, setChat] = useState(makeChat);
@@ -564,6 +564,7 @@ export default function HeroTour() {
                         onPlay={noop}
                         onExportSchedule={noop}
                         onImportSchedule={noop}
+                        autoExpandId="ht_sched"
                       />
                     </div>
                     <div style={{ display: tool === "notepad" ? "block" : "none", height: "100%" }}>

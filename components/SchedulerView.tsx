@@ -304,6 +304,7 @@ export default function SchedulerView({
   onPlay,
   onExportSchedule,
   onImportSchedule,
+  autoExpandId,
 }: {
   schedules: Schedule[];
   activities?: Activity[];
@@ -315,6 +316,7 @@ export default function SchedulerView({
   onPlay: (s: Schedule) => void;
   onExportSchedule: (id: string) => void;
   onImportSchedule: (file: File) => void;
+  autoExpandId?: string | null;
 }) {
   const isMobile = useIsMobile();
   // Start with everything collapsed; the user expands the one they're editing.
@@ -325,14 +327,13 @@ export default function SchedulerView({
 
   // Auto-expand a newly created/imported schedule so its details (Project,
   // Sections, Steps) are immediately editable — a fresh card is otherwise
-  // collapsed, which reads as "can't add any details". Seeded with the
-  // mount-time schedules so existing ones stay collapsed on load.
-  const knownIds = useRef<Set<string>>(new Set(schedules.map((s) => s.id)));
+  // collapsed, which reads as "can't add any details". The parent names that
+  // one id explicitly; we must NOT infer it from "ids that appeared since the
+  // last render", because the schedules prop starts empty and fills in after
+  // the async load — every routine would then expand on a direct page load.
   useEffect(() => {
-    const added = schedules.filter((s) => !knownIds.current.has(s.id)).map((s) => s.id);
-    if (added.length) setExpanded((prev) => new Set([...prev, ...added]));
-    knownIds.current = new Set(schedules.map((s) => s.id));
-  }, [schedules]);
+    if (autoExpandId) setExpanded((prev) => new Set([...prev, autoExpandId]));
+  }, [autoExpandId]);
 
   // Dark-card palette (mockup): solid charcoal panels with light text on the
   // lavender canvas. We build these straight off --mono (which still cascades
